@@ -86,7 +86,8 @@ export class Halfpipe extends Sport {
     // crowds and decor along the deck
     for (let z = 40; z < LEN; z += 70) {
       for (const sd of [-1, 1]) {
-        const cr = addCrowd(this.scene, V(sd * (F + R + 9), R + this.baseY(z) + 0.5, z), V(0, -SLOPE, 1).normalize(), 26, 3, z + sd);
+        const at = (a, row) => V(sd * (F + R + 9 + row * 1.1), R + 0.3 + this.baseY(z + a), z + a);
+        const cr = addCrowd(this.scene, at(0, 0), V(0, 0, 1), 26, 3, z + sd, at);
         (this.crowds = this.crowds || []).push(cr);
       }
     }

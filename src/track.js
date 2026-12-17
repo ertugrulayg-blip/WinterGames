@@ -114,6 +114,27 @@ export class Track {
     return out;
   }
 
+  // World point on the visible ground (racing surface, banks or channel walls) at (s, d).
+  groundPoint(s, d) {
+    const fr = this.frame(s);
+    const hw = this.width / 2;
+    let x, y;
+    if (this.profile === 'channel' && Math.abs(d) > hw) {
+      const R0 = this.radius, th = Math.sign(d) * (hw / R0);
+      const o = Math.abs(d) - hw;
+      const sh = this.shoulder;
+      // same wall profile as buildMesh: 0.6 at the lip, 1.5 at +6 m, 4 at the shoulder
+      const extra = o < 0.5 ? 0.6 * (o / 0.5) : o < 6 ? 0.6 + (0.9 * (o - 0.5)) / 5.5 : 1.5 + (2.5 * Math.min(o - 6, sh - 6)) / Math.max(1, sh - 6);
+      x = R0 * Math.sin(th) + o * Math.sign(d) * 0.9;
+      y = R0 * (1 - Math.cos(th)) + extra;
+    } else {
+      const L = this.lateral(d);
+      x = L.x;
+      y = L.y;
+    }
+    return fr.pos.clone().addScaledVector(fr.right, x).addScaledVector(fr.up, y);
+  }
+
   // Build the visual mesh.
   buildMesh(opts = {}) {
     const group = new THREE.Group();

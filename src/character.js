@@ -495,7 +495,8 @@ export class Character {
     for (const k of ['armX', 'armZ', 'legX', 'legZ']) for (let i = 0; i < 2; i++) C[k][i] = damp(C[k][i], T[k][i], L, dt);
 
     // Apply
-    const stance = this.pose === 'board' ? Math.PI / 2 : 0;
+    // snowboarders keep their sideways stance in every riding pose (tuck/crouch, grabs, air)
+    const stance = this.pose === 'board' || (this.gear.feet === 'board' && !['cheer', 'stand', 'knocked'].includes(this.pose)) ? Math.PI / 2 : 0;
     this.body.rotation.set(C.bodyX, stance + this.yaw, C.bodyZ + this.lean);
     this.body.position.y = C.bodyY;
     this.torso.rotation.x = C.torsoX;

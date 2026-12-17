@@ -162,7 +162,11 @@ class Game {
       </div>`,
       'intro'
     );
+    let done = false;
     const go = () => {
+      if (done) return;
+      done = true;
+      if (this.onConfirm === go) this.onConfirm = null;
       sfx.click();
       this.startSport(S, teams);
     };
@@ -274,7 +278,11 @@ class Game {
       </div>`,
       'results'
     );
+    let done = false;
     const go = () => {
+      if (done) return;
+      done = true;
+      if (this.onConfirm === go) this.onConfirm = null;
       sfx.click();
       this.nextEvent();
     };

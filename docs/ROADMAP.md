@@ -19,3 +19,11 @@
 ## Fikir havuzu
 - Online çok oyunculu, tekrar izleme (replay) ve "en komik an" klipleri
 - Hava durumu varyasyonları (tipi, gece yarışı)
+
+## Oyuncu geri bildirimi turu 1
+- [x] Mouse ile BAŞLA'ya basınca E branşı yeniden başlatıyordu → onay bir kez çalışır.
+- [x] Alp/Snowboard/kızak kamerası pist üzerine sabitlendi (dağın içine girmez, rampaların üstünden bakar).
+- [x] Kayakla atlama kamerası arkadan takip (iniş rampası eğimi boyunca); başlangıç kulesi kapıya engel olmuyor.
+- [x] Curling: iki basış — YÖN ibresi ve GÜÇ ibresi, yeşilde durdur.
+- [x] Snowboard: çömelirken (E) yan duruş korunuyor.
+- [x] Seyirciler basamaklı tribünlerde, zemine/eğime oturuyor (kara gömülmüyor).

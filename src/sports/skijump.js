@@ -117,7 +117,7 @@ export class SkiJump extends Sport {
     tower.scale.y = 1;
     const towerH = top.y + 40;
     tower.geometry = new THREE.BoxGeometry(W - 2, towerH, 8);
-    tower.position.set(0, top.y - towerH / 2 - 0.5, top.z + 4);
+    tower.position.set(0, top.y - towerH / 2 - 0.5, top.z - 3.5); // start platform behind the gate
     this.scene.add(tower);
     const legs = new THREE.Mesh(new THREE.BoxGeometry(W - 4, 30, 6), new THREE.MeshLambertMaterial({ color: 0xe8d9c0 }));
     legs.position.set(0, -18, -30);
@@ -154,7 +154,11 @@ export class SkiJump extends Sport {
     this.scene.add(kline);
     // crowd at outrun
     for (const sd of [-1, 1]) {
-      const cr = addCrowd(this.scene, V(sd * (W / 2 + 10), this.landY(200) + 1, 200), V(0, 0, 1), 40, 4, 4 + sd);
+      const at = (a, row) => {
+        const ax = W / 2 + 10 + row * 1.1;
+        return V(sd * ax, this.landY(200 + a) + (ax - W / 2) * 0.12 + 0.3, 200 + a);
+      };
+      const cr = addCrowd(this.scene, at(0, 0), V(0, 0, 1), 40, 4, 4 + sd, at);
       (this.crowds = this.crowds || []).push(cr);
     }
     // trees
@@ -343,15 +347,45 @@ export class SkiJump extends Sport {
     return this.ents.every((e) => e.phase === 'out' && e.v < 0.5);
   }
 
+  // Surface height under world z (inrun behind the table, landing hill after it).
+  groundAt(z) {
+    if (z >= 0) return this.landY(z);
+    const t = this.inrunTable; // index 0 = top (most negative z), last = table edge (z=0)
+    if (z <= t[0].z) return t[0].y;
+    for (let i = t.length - 1; i > 0; i--) {
+      if (z >= t[i - 1].z) {
+        const k = (z - t[i - 1].z) / (t[i].z - t[i - 1].z || 1);
+        return t[i - 1].y + (t[i].y - t[i - 1].y) * k;
+      }
+    }
+    return t[0].y;
+  }
+
+  // Chase camera behind the jumpers (they all travel towards +z).
   cameraHint(ents) {
     const c = new THREE.Vector3();
     for (const e of ents) c.add(e.pos);
     c.multiplyScalar(1 / ents.length);
     let spread = 0;
-    for (const e of ents) spread = Math.max(spread, e.pos.distanceTo(c));
+    for (const e of ents) spread = Math.max(spread, Math.abs(e.pos.x - c.x) * 0.6 + Math.abs(e.pos.z - c.z));
+    let rearZ = Infinity;
+    for (const e of ents) rearZ = Math.min(rearZ, e.pos.z);
     const air = ents.some((e) => e.phase === 'air');
-    const side = air ? V(26 + spread, 6, -6) : V(8 + spread * 0.8, 5 + spread * 0.4, -12 - spread);
-    return { pos: c.clone().add(side), look: c.clone().add(V(0, 0, air ? 6 : 4)), fov: 60 };
+    const back = (air ? 11 : 9) + spread * 0.6;
+    // on the inrun, back off *along the slope* so the lip never blocks the view
+    let ang = 0.1;
+    if (!air) {
+      let rearU = Infinity;
+      for (const e of ents) if (e.phase === 'inrun') rearU = Math.min(rearU, e.u);
+      if (rearU < Infinity) ang = this.inrunPos(rearU).ang;
+    }
+    const pos = V(c.x * 0.5, c.y + Math.sin(ang) * back + (air ? 4.5 : 3.5) + spread * 0.25, rearZ - Math.cos(ang) * back);
+    // keep clear of the inrun / hill surface behind the jumpers
+    let g = -Infinity;
+    for (let dz = 0; dz <= back + 2; dz += 2) g = Math.max(g, this.groundAt(pos.z + dz));
+    pos.y = Math.max(pos.y, g + 2.5);
+    const look = air ? c.clone().add(V(0, -2.5, 14)) : c.clone().add(V(0, -Math.sin(ang) * 8 - 0.5, Math.cos(ang) * 8));
+    return { pos, look, fov: 64 };
   }
 
   viewOrder(e) {

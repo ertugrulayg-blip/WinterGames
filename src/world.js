@@ -110,39 +110,46 @@ export function addTrees(scene, positions, seed = 3) {
 }
 
 // A block of cheering spectators (instanced, colourful). Bobbing is animated via update().
-export function addCrowd(scene, origin, dir, length = 20, rows = 3, seed = 11) {
+// Spectators on stepped stands. `at(a, row)` (optional) returns the ground point for a spectator
+// `a` metres along the stand in row `row` (0 = front); default is a flat line from `origin`.
+// Every spectator gets its own stand block resting on that ground, so slopes and banks
+// never swallow the crowd.
+export function addCrowd(scene, origin, dir, length = 20, rows = 3, seed = 11, at = null) {
   const r = rng(seed);
   const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-  const count = Math.floor(length / 0.9) * rows;
+  const flatDir = dir.clone().setY(0).normalize();
+  const perRow = Math.floor(length / 0.9);
+  const count = perRow * rows;
+  const ground = at || ((a, row) => origin.clone().addScaledVector(flatDir, a).addScaledVector(right, row * 1.1));
   const bodyGeo = new THREE.CapsuleGeometry(0.22, 0.38, 2, 6);
   const headGeo = new THREE.SphereGeometry(0.17, 6, 5);
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial(), count);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial({ color: 0xffd6b0 }), count);
+  const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xcfe0f2 }), count);
   const base = [];
   const col = new THREE.Color();
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), flatDir);
+  const STEP = 0.6, SINK = 1.6;
   let i = 0;
   for (let row = 0; row < rows; row++) {
-    for (let k = 0; k < Math.floor(length / 0.9); k++) {
-      const p = origin
-        .clone()
-        .addScaledVector(dir, k * 0.9 - length / 2 + r.range(-0.2, 0.2))
-        .addScaledVector(right, row * 1.1)
-        .add(new THREE.Vector3(0, row * 0.6, 0));
+    for (let k = 0; k < perRow; k++) {
+      const a = k * 0.9 - length / 2 + 0.45;
+      const g = ground(a, row);
+      const top = g.y + 0.25 + row * STEP;
+      // stand block under this seat (from below the snow up to the seat)
+      const h = top - (g.y - SINK);
+      m4.compose(new THREE.Vector3(g.x, top - h / 2, g.z), q, new THREE.Vector3(1.0, h, 1.15));
+      steps.setMatrixAt(i, m4);
+      const p = new THREE.Vector3(g.x, top + 0.41, g.z).addScaledVector(flatDir, r.range(-0.15, 0.15));
       base.push({ p, ph: r() * 6 });
       col.setHex(r.pick(PALETTE.banner));
       bodies.setColorAt(i, col);
       i++;
     }
   }
-  // Stands (bleacher)
-  const stand = new THREE.Mesh(
-    new THREE.BoxGeometry(length + 2, rows * 0.6, rows * 1.1),
-    new THREE.MeshLambertMaterial({ color: 0xcfe0f2 })
-  );
-  stand.position.copy(origin).addScaledVector(right, (rows - 1) * 0.55).add(new THREE.Vector3(0, rows * 0.3 - 0.9, 0));
-  stand.lookAt(stand.position.clone().add(right));
-  scene.add(stand);
-  const m4 = new THREE.Matrix4();
+  steps.instanceMatrix.needsUpdate = true;
+  scene.add(steps);
   const update = (t, excite = 0) => {
     for (let j = 0; j < base.length; j++) {
       const b = base[j];

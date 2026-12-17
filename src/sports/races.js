@@ -109,6 +109,7 @@ export class SnowboardCross extends RaceSport {
       steer: 7,
       startZone: 14,
       collD: 1.2,
+      cam: { back: 7, height: 5.2, lookAhead: 11, spreadK: 0.3 },
       pose: (r) => (r.stun > 0 ? null : r.finished && r.v < 2 ? ['cheer', 1] : r.air ? ['grab', 1] : r.tuck ? ['crouch', 1] : ['board', 1]),
     };
   }
@@ -146,8 +147,10 @@ export class CrossCountry extends RaceSport {
     super.decorate();
     const f = this.track.frame(0);
     for (const sd of [-1, 1]) {
-      const o = f.pos.clone().addScaledVector(f.right, sd * 13).add(V(0, 0.2, 0));
-      (this.crowds = this.crowds || []).push(addCrowd(this.scene, o, f.tan.clone().setY(0).normalize(), 24, 3, 3 + sd));
+      const tr = this.track;
+      const o = tr.groundPoint(0, sd * 13);
+      const at = (a, row) => tr.groundPoint(a, sd * (13 + row * 1.1));
+      (this.crowds = this.crowds || []).push(addCrowd(this.scene, o, f.tan.clone().setY(0).normalize(), 24, 3, 3 + sd, at));
     }
   }
 }
@@ -670,7 +673,7 @@ class OvalRace extends RaceSport {
     const half = this.ovalDims;
     for (const sd of [-1, 1]) {
       const o = V(sd * (half.r + tr.width / 2 + 6), 0.3, 0);
-      (this.crowds = this.crowds || []).push(addCrowd(this.scene, o, V(0, 0, 1), half.straight + 20, 4, 9 + sd));
+      (this.crowds = this.crowds || []).push(addCrowd(this.scene, o, V(0, 0, -sd), half.straight + 20, 4, 9 + sd));
     }
     addTrees(this.scene, Array.from({ length: 60 }, (_, i) => {
       const a = (i / 60) * Math.PI * 2;

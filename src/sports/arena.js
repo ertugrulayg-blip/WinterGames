@@ -112,9 +112,9 @@ function buildRink(scene, hx, hz, { lines = 'hockey', crowd = true } = {}) {
   mk(0.3, 2 * hz, hx + 0.15, 0);
   const crowds = [];
   if (crowd) {
-    crowds.push(addCrowd(scene, V(0, 1, -hz - 3), V(1, 0, 0), 2 * hx, 5, 1));
-    crowds.push(addCrowd(scene, V(-hx - 3, 1, 0), V(0, 0, -1), 2 * hz, 4, 2));
-    crowds.push(addCrowd(scene, V(hx + 3, 1, 0), V(0, 0, 1), 2 * hz, 4, 3));
+    crowds.push(addCrowd(scene, V(0, 0, -hz - 3), V(-1, 0, 0), 2 * hx, 5, 1));
+    crowds.push(addCrowd(scene, V(-hx - 3, 0, 0), V(0, 0, 1), 2 * hz, 4, 2));
+    crowds.push(addCrowd(scene, V(hx + 3, 0, 0), V(0, 0, -1), 2 * hz, 4, 3));
   }
   addTrees(scene, Array.from({ length: 50 }, (_, i) => V(Math.cos(i * 0.9) * (hx + 30 + (i % 4) * 7), 0, -hz - 25 - (i % 6) * 6 + Math.sin(i) * 10)));
   addMountains(scene, V(0, 0, 0), 420, 21);
@@ -617,14 +617,16 @@ export class IceHockey extends Sport {
 }
 
 // ================================================================== CURLING
+const AIM_MAX = 0.09, AIM_GREEN = 0.014, POW_GREEN = 0.05;
+
 export class Curling extends Sport {
   static meta = {
     id: 'curling',
     name: 'Curling 2v2',
     icon: '🥌',
     teams: true,
-    desc: 'Takımlar sırayla taş atar (takım başına 3). Atıcı: Sağ/Sol nişan, Yukarı/Aşağı falso, AKSİYON ile güç barını başlat, tekrar bas = fırlat. Taşın yanında AKSİYON\'a hızlı bas = süpür (taş daha uzağa gider). Hedefe en yakın taşlar puan alır. Rakip süpürücüleri devirebilirsin!',
-    controls: { move: 'Atıcı: nişan/falso · Diğerleri: serbest hareket', action: 'Güç / fırlat · Süpürme: hızlı bas', hit: 'Süpürücüyü devir!' },
+    desc: 'Takımlar sırayla taş atar (takım başına 3). Atıcı iki kez basar: önce gidip gelen YÖN ibresini yeşilde durdur, sonra GÜÇ ibresini yeşilde durdur. Yukarı/Aşağı ile falso seçilir. Taşın yanında AKSİYON\'a hızlı bas = süpür (taş daha uzağa gider). Hedefe en yakın taşlar puan alır. Rakip süpürücüleri devirebilirsin!',
+    controls: { move: 'Atıcı: Yukarı/Aşağı falso · Diğerleri: serbest hareket', action: '1. basış: yön · 2. basış: güç (ibreyi yeşilde durdur!) · Süpürme: hızlı bas', hit: 'Süpürücüyü devir!' },
   };
   constructor(game, opts) {
     super(game, { ...opts, timeLimit: 150 });
@@ -653,9 +655,12 @@ export class Curling extends Sport {
     this.thrower = this.ents.find((e) => e.id === o.member);
     this.aim = 0;
     this.curl = Math.random() < 0.5 ? 1 : -1;
-    this.power = -1;
+    this.power = -1; // locked power value (0..1), -1 = not chosen yet
+    this.stage = 'dir'; // 'dir' -> 'power' -> release
+    this.meterT = 0;
     this.aimT = 0;
     this.phase = 'aim';
+    this.computeIdeal();
     const t = this.thrower;
     t.x = 0;
     t.z = this.hz - 3;
@@ -723,28 +728,89 @@ export class Curling extends Sport {
     }
     for (const c of this.crowds) c.update(this.time, this.excite);
   }
+  // Simulate an unswept throw and return where it stops.
+  simThrow(aim, p, curl) {
+    let x = Math.sin(aim) * 0.8, z = this.hz - 2.2;
+    const v = 5.0 + p * 1.9;
+    let vx = Math.sin(aim) * v, vz = -Math.cos(aim) * v;
+    const dt = 1 / 60;
+    for (let i = 0; i < 1200; i++) {
+      const sp = Math.hypot(vx, vz);
+      const nsp = Math.max(0, sp - 0.6 * dt);
+      if (nsp <= 0.02) break;
+      vx *= nsp / sp;
+      vz *= nsp / sp;
+      vx += curl * 0.08 * (1 - nsp / 7.5) * dt;
+      x += vx * dt;
+      z += vz * dt;
+    }
+    return { x, z };
+  }
+  // Ideal direction/power for the current curl: the centre of the green zones.
+  computeIdeal() {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) {
+      const m = (lo + hi) / 2;
+      if (this.simThrow(0, m, this.curl).z > this.houseZ) lo = m;
+      else hi = m;
+    }
+    this.idealP = clamp((lo + hi) / 2, 0.1, 0.9);
+    lo = -0.09;
+    hi = 0.09;
+    for (let i = 0; i < 18; i++) {
+      const m = (lo + hi) / 2;
+      if (this.simThrow(m, this.idealP, this.curl).x < 0) lo = m;
+      else hi = m;
+    }
+    this.idealAim = clamp((lo + hi) / 2, -0.07, 0.07);
+  }
+  // Oscillating needles (triangle waves).
+  dirNeedle() {
+    const u = (this.meterT / 1.7) % 2;
+    return (u < 1 ? u : 2 - u) * 2 - 1; // -1..1
+  }
+  powNeedle() {
+    const u = (this.meterT / 1.5) % 2;
+    return u < 1 ? u : 2 - u; // 0..1
+  }
   aimStep(t, inp, dt) {
     this.aimT += dt;
+    this.meterT += dt;
     const st = this.current;
-    if (t.stun <= 0) {
-      this.aim = clamp(this.aim + (inp.x || 0) * dt * 0.12, -0.09, 0.09);
-      if (inp.upP) this.curl = 1;
-      if (inp.downP) this.curl = -1;
+    if (this.stage === 'dir') {
+      this.aim = this.dirNeedle() * AIM_MAX;
+      if (t.stun <= 0 && (inp.upP || inp.downP)) {
+        const c = inp.upP ? 1 : -1;
+        if (c !== this.curl) {
+          this.curl = c;
+          this.computeIdeal();
+        }
+      }
     }
     st.x = Math.sin(this.aim) * 0.8;
     t.face = Math.PI - this.aim;
-    if (this.power >= 0) this.power += dt;
     if (t.stun <= 0 && inp.actionP) {
-      if (this.power < 0) this.power = 0;
-      else this.release();
+      if (this.stage === 'dir') this.lockDir();
+      else return this.lockPower(this.powNeedle());
     }
-    if (this.aimT > 12) {
-      if (this.power < 0) this.power = 0.8;
-      this.release();
+    if (this.aimT > 14) {
+      if (this.stage === 'dir') this.lockDir();
+      this.lockPower(this.powNeedle());
     }
   }
+  lockDir() {
+    this.stage = 'power';
+    this.meterT = 0;
+    const good = Math.abs(this.aim - this.idealAim) < AIM_GREEN;
+    sfx[good ? 'ding' : 'beep']();
+    this.popup(good ? 'YÖN TAMAM!' : 'Yön kaçtı...', this.thrower.pos, good ? '#2bb673' : '#ff9f43', 24, 0.8);
+  }
+  lockPower(p) {
+    this.power = p;
+    this.release();
+  }
   powerVal() {
-    return 0.5 - 0.5 * Math.cos(Math.max(0, this.power) * 2.6);
+    return this.power >= 0 ? this.power : this.powNeedle();
   }
   release() {
     const st = this.current;
@@ -758,7 +824,8 @@ export class Curling extends Sport {
     this.phase = 'roll';
     this.thrower.char.swing();
     sfx.whoosh();
-    this.say(`${this.name(this.thrower.id)} taşı bıraktı! ${p > 0.85 ? 'Çok sert!' : p < 0.3 ? 'Çok yumuşak...' : 'Güzel ağırlık.'}`);
+    const dp = p - this.idealP;
+    this.say(`${this.name(this.thrower.id)} taşı bıraktı! ${Math.abs(dp) < POW_GREEN ? 'Mükemmel ağırlık!' : dp > 0 ? 'Çok sert!' : 'Çok yumuşak...'}`);
   }
   rollStep(dt) {
     let any = false;
@@ -875,12 +942,15 @@ export class Curling extends Sport {
     const t = this.thrower;
     const myTeam = this.teamOf(e.id);
     if (e === t && this.phase === 'aim') {
-      e.aiPlan = e.aiPlan || { aim: rand(-0.02, 0.02), want: rand(0.78, 0.93), wait: rand(0.6, 1.6) };
-      if (this.aim < e.aiPlan.aim - 0.005) raw.right = true;
-      else if (this.aim > e.aiPlan.aim + 0.005) raw.left = true;
+      // AI aims for the green zone with a skill-based error, pressing when the needle passes
+      if (!e.aiPlan) {
+        const sk = rand(0.4, 1);
+        e.aiPlan = { wait: rand(0.6, 1.4), aimErr: rand(-1, 1) * AIM_GREEN * (2.2 - sk), powErr: rand(-1, 1) * POW_GREEN * (2.4 - sk) };
+      }
       if (this.aimT > e.aiPlan.wait) {
-        if (this.power < 0) raw.action = true;
-        else if (Math.abs(this.powerVal() - e.aiPlan.want) < 0.05 && this.power < 2.4) {
+        if (this.stage === 'dir') {
+          if (Math.abs(this.aim - (this.idealAim + e.aiPlan.aimErr)) < 0.006) raw.action = true;
+        } else if (this.meterT > 0.3 && Math.abs(this.powNeedle() - (this.idealP + e.aiPlan.powErr)) < 0.03) {
           raw.action = true;
           e.aiPlan = null;
         }
@@ -929,7 +999,6 @@ export class Curling extends Sport {
     return `Takım ${t ? 'B (sarı)' : 'A (kırmızı)'} · taş: ${left} ${role}`;
   }
   hudBar(e) {
-    if (e === this.thrower && this.phase === 'aim' && this.power >= 0) return { v: this.powerVal(), color: '#f4b400' };
     return null;
   }
   drawHUD(ctx, W, H, split, hud) {
@@ -937,8 +1006,30 @@ export class Curling extends Sport {
     hud.roundRect(W / 2 - 170, 60, 340, 40, 12, 'rgba(255,255,255,0.92)');
     hud.text(`A (kırmızı) ${sc[0]} – ${sc[1]} B (sarı)`, W / 2, 81, { size: 20, color: '#1b2340', stroke: null });
     if (this.phase === 'aim' && this.thrower) {
-      const msg = `${PLAYER_NAMES[this.thrower.id]} atıyor · Falso: ${this.curl > 0 ? '↻ sağa' : '↺ sola'}${this.power >= 0 ? ` · Güç ${Math.round(this.powerVal() * 100)}%` : ' · AKSİYON: güç'}`;
-      hud.text(msg, W / 2, 128, { size: 18, color: PLAYER_CSS[this.thrower.id] });
+      const step = this.stage === 'dir' ? '1) YÖN: AKSİYON ile yeşilde durdur · Yukarı/Aşağı falso' : '2) GÜÇ: AKSİYON ile yeşilde durdur';
+      hud.text(`${PLAYER_NAMES[this.thrower.id]} atıyor · Falso: ${this.curl > 0 ? '↻ sağa' : '↺ sola'}`, W / 2, 124, { size: 18, color: PLAYER_CSS[this.thrower.id] });
+      hud.text(step, W / 2, 148, { size: 15, color: '#fff' });
+      const bw = Math.min(360, W * 0.6), bh = 22, x0 = W / 2 - bw / 2;
+      const meter = (y, label, val, green, width, active) => {
+        ctx.save();
+        ctx.globalAlpha = active ? 1 : 0.55;
+        hud.roundRect(x0 - 70, y - 6, bw + 80, bh + 12, 10, 'rgba(20,30,60,0.75)');
+        hud.text(label, x0 - 36, y + bh / 2 + 1, { size: 14, color: '#fff', stroke: null });
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(x0, y, bw, bh);
+        // yellow "close" band then green bullseye
+        ctx.fillStyle = '#f4b400';
+        ctx.fillRect(x0 + (green - width * 2.2) * bw, y, width * 4.4 * bw, bh);
+        ctx.fillStyle = '#2bb673';
+        ctx.fillRect(x0 + (green - width) * bw, y, width * 2 * bw, bh);
+        ctx.fillStyle = '#fff';
+        const nx = x0 + clamp(val, 0, 1) * bw;
+        ctx.fillRect(nx - 2.5, y - 5, 5, bh + 10);
+        ctx.restore();
+      };
+      const toU = (a) => (a / AIM_MAX + 1) / 2;
+      meter(166, 'YÖN', toU(this.aim), toU(this.idealAim), AIM_GREEN / AIM_MAX / 2, this.stage === 'dir');
+      meter(204, 'GÜÇ', this.stage === 'dir' ? 0 : this.powNeedle(), this.idealP, POW_GREEN, this.stage === 'power');
     }
   }
   results() {

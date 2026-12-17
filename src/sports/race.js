@@ -68,8 +68,9 @@ export class RaceSport extends Sport {
       const f = tr.frame(fs - 10);
       const side = tr.width / 2 + (tr.profile === 'channel' ? 9 : 6);
       for (const sd of [-1, 1]) {
-        const o = f.pos.clone().addScaledVector(f.right, sd * side).add(new THREE.Vector3(0, tr.profile === 'channel' ? 2.2 : 0.2, 0));
-        const crowd = addCrowd(this.scene, o, f.tan.clone().setY(0).normalize(), 22, 3, 5 + sd);
+        const o = tr.groundPoint(fs - 10, sd * side);
+        const at = (a, row) => tr.groundPoint(fs - 10 + a, sd * (side + row * 1.1));
+        const crowd = addCrowd(this.scene, o, f.tan.clone().setY(0).normalize(), 22, 3, 5 + sd, at);
         (this.crowds = this.crowds || []).push(crowd);
       }
     } else {
@@ -623,7 +624,45 @@ export class RaceSport extends Sport {
   }
 
   cameraHint(ents, view) {
-    return chaseHint(ents, this.cfg.cam || { back: 7, height: 3.6, lookAhead: 8, spreadK: 0.35 });
+    const cam = this.cfg.cam || { back: 7, height: 3.6, lookAhead: 8, spreadK: 0.35 };
+    const h = chaseHint(ents, cam);
+    // Re-anchor the camera on the track itself, behind the rear-most racer, so it can never
+    // sink into the slope (downhill: the ground behind a racer is higher) or hide behind kickers.
+    const tr = this.track;
+    const rs = ents.map((e) => this.racerOf(e)).filter(Boolean);
+    if (!rs.length) return h;
+    let rear = rs[0], front = rs[0], dSum = 0;
+    for (const r of rs) {
+      if (r.dist < rear.dist) rear = r;
+      if (r.dist > front.dist) front = r;
+      dSum += r.d;
+    }
+    const spread = front.dist - rear.dist;
+    const back = cam.back + spread * (cam.spreadK ?? 0.35);
+    const sCam = rear.s - back;
+    const fr = {};
+    let pos;
+    if (!tr.closed && sCam < 0) {
+      // before the start gate: extrapolate up the start slope
+      tr.frame(0, fr);
+      pos = fr.pos.clone().addScaledVector(fr.tan, sCam);
+    } else {
+      tr.place(sCam, clamp(dSum / rs.length, -tr.width * 0.3, tr.width * 0.3) * 0.6, 0, fr);
+      pos = fr.p.clone();
+    }
+    pos.y += cam.height + spread * 0.2;
+    // clear any kicker between the camera and the racers
+    for (const k of this.kickers || []) {
+      if (k.s + k.len < sCam - 2 || k.s > rear.s + 1) continue;
+      const kf = tr.frame(k.s + k.len);
+      pos.y = Math.max(pos.y, kf.pos.y + k.h + 3);
+    }
+    // never below the racers themselves
+    let minY = Infinity;
+    for (const e of ents) minY = Math.min(minY, e.pos.y);
+    pos.y = Math.max(pos.y, minY + 2.2);
+    h.pos = pos;
+    return h;
   }
 
   placing() {
