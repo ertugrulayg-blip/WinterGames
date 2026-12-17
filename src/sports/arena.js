@@ -203,10 +203,10 @@ export class FigureSkating extends Sport {
       const t = this.teamOf(p.id);
       const k = this.teams[t].indexOf(p.id);
       const e = this.makeEnt(p.id, { feet: 'skates' });
-      Object.assign(e, { x: (t ? 8 : -8) + k * 2, z: k ? 2 : -2, vx: 0, vz: 0, face: 0, charge: -1, jumpT: 0, jumpRot: 0, spinT: 0, lastClean: -9, aiT: rand(0, 6) });
+      Object.assign(e, { x: (t ? 8 : -8) + k * 2, z: k ? 2 : -2, vx: 0, vz: 0, speed: 0, face: 0, charge: -1, jumpT: 0, jumpRot: 0, spinT: 0, lastClean: -9, aiT: rand(0, 6) });
     });
     this.teamScore = [0, 0];
-    this.splitDist = 30;
+    this.splitDist = 20;
     this.forceSingleView = false;
     this.lastOver = 0;
   }
@@ -338,7 +338,7 @@ export class FigureSkating extends Sport {
     return raw;
   }
   cameraHint(ents) {
-    return arenaHint(ents, { base: 16, spreadK: 1.0, center: V(0, 0, 0), dir: V(0, -0.8, -1) });
+    return arenaHint(ents, { base: 10, spreadK: 0.75, center: V(0, 0, 0), dir: V(0, -0.8, -1) });
   }
   hudLine(e) {
     return `Takım ${this.teamOf(e.id) ? 'B' : 'A'}: ${Math.round(this.teamScore[this.teamOf(e.id)])} · Sen: ${Math.round(e.score)}`;
@@ -351,9 +351,9 @@ export class FigureSkating extends Sport {
     return null;
   }
   drawHUD(ctx, W, H, split, hud) {
-    hud.roundRect(W / 2 - 150, 70, 300, 34, 12, 'rgba(255,255,255,0.9)');
-    hud.text(`A ${Math.round(this.teamScore[0])}  —  ${Math.round(this.teamScore[1])} B`, W / 2, 88, { size: 22, color: '#1b2340', stroke: null });
-    hud.text(`⏱ ${Math.max(0, Math.ceil(this.timeLimit - this.time))}`, W / 2 + 190, 88, { size: 20, color: '#fff' });
+    hud.roundRect(W / 2 - 150, 60, 300, 34, 12, 'rgba(255,255,255,0.9)');
+    hud.text(`A ${Math.round(this.teamScore[0])}  —  ${Math.round(this.teamScore[1])} B`, W / 2, 78, { size: 22, color: '#1b2340', stroke: null });
+    hud.text(`⏱ ${Math.max(0, Math.ceil(this.timeLimit - this.time))}`, W / 2 + 190, 78, { size: 20, color: '#fff' });
   }
   isOver() {
     return false;
@@ -407,7 +407,7 @@ export class IceHockey extends Sport {
     this.scene.add(this.puck.mesh);
     this.players.forEach((p) => {
       const e = this.makeEnt(p.id, { feet: 'skates', stick: true });
-      Object.assign(e, { x: 0, z: 0, vx: 0, vz: 0, face: 0, shootCd: 0 });
+      Object.assign(e, { x: 0, z: 0, vx: 0, vz: 0, speed: 0, face: 0, shootCd: 0 });
     });
     this.score = [0, 0];
     this.faceoff();
@@ -601,15 +601,15 @@ export class IceHockey extends Sport {
     return raw;
   }
   cameraHint(ents) {
-    return arenaHint(ents, { base: 15, spreadK: 1.0, center: V(this.puck.x, 0, this.puck.z), dir: V(0, -1.0, -0.9) });
+    return arenaHint(ents, { base: 12, spreadK: 0.8, center: V(this.puck.x, 0, this.puck.z), dir: V(0, -1.0, -0.9) });
   }
   hudLine(e) {
     return `${this.teamOf(e.id) ? 'B ⬇' : 'A ⬆'} · Gol: ${e.score}${this.puck.owner === e ? ' · 🏒 DİSK' : ''}`;
   }
   drawHUD(ctx, W, H, split, hud) {
-    hud.roundRect(W / 2 - 120, 70, 240, 40, 12, 'rgba(255,255,255,0.92)');
-    hud.text(`A  ${this.score[0]} – ${this.score[1]}  B`, W / 2, 91, { size: 26, color: '#1b2340', stroke: null });
-    hud.text(`⏱ ${Math.max(0, Math.ceil(this.timeLimit - this.time))}`, W / 2 + 165, 91, { size: 20 });
+    hud.roundRect(W / 2 - 120, 60, 240, 40, 12, 'rgba(255,255,255,0.92)');
+    hud.text(`A  ${this.score[0]} – ${this.score[1]}  B`, W / 2, 81, { size: 26, color: '#1b2340', stroke: null });
+    hud.text(`⏱ ${Math.max(0, Math.ceil(this.timeLimit - this.time))}`, W / 2 + 165, 81, { size: 20 });
   }
   results() {
     return this.teamResults(this.score[0], this.score[1], (s) => `${s} gol`);
@@ -635,7 +635,7 @@ export class Curling extends Sport {
     this.stones = [];
     this.players.forEach((p) => {
       const e = this.makeEnt(p.id, { feet: 'boots', broom: true });
-      Object.assign(e, { x: 0, z: 0, vx: 0, vz: 0, face: Math.PI, sweepT: 0 });
+      Object.assign(e, { x: 0, z: 0, vx: 0, vz: 0, speed: 0, face: Math.PI, sweepT: 0 });
     });
     this.throwIdx = 0;
     this.order = [];
@@ -934,8 +934,8 @@ export class Curling extends Sport {
   }
   drawHUD(ctx, W, H, split, hud) {
     const sc = this.scoreNow();
-    hud.roundRect(W / 2 - 170, 70, 340, 40, 12, 'rgba(255,255,255,0.92)');
-    hud.text(`A (kırmızı) ${sc[0]} – ${sc[1]} B (sarı)`, W / 2, 91, { size: 20, color: '#1b2340', stroke: null });
+    hud.roundRect(W / 2 - 170, 60, 340, 40, 12, 'rgba(255,255,255,0.92)');
+    hud.text(`A (kırmızı) ${sc[0]} – ${sc[1]} B (sarı)`, W / 2, 81, { size: 20, color: '#1b2340', stroke: null });
     if (this.phase === 'aim' && this.thrower) {
       const msg = `${PLAYER_NAMES[this.thrower.id]} atıyor · Falso: ${this.curl > 0 ? '↻ sağa' : '↺ sola'}${this.power >= 0 ? ` · Güç ${Math.round(this.powerVal() * 100)}%` : ' · AKSİYON: güç'}`;
       hud.text(msg, W / 2, 128, { size: 18, color: PLAYER_CSS[this.thrower.id] });

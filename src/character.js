@@ -68,7 +68,7 @@ export class Character {
 
     const jacket = toon(color);
     const acc = toon(accent);
-    const pants = toon(0x2d3142);
+    const pants = toon(new THREE.Color(color).lerp(new THREE.Color(0x1b2340), 0.65).getHex());
     const skin = toon(SKIN[id]);
     const dark = toon(0x111111);
 
@@ -93,6 +93,7 @@ export class Character {
     // Head
     this.head = new THREE.Group();
     this.head.position.y = 0.95;
+    this.head.scale.setScalar(1.2);
     this.torso.add(this.head);
     const face = mesh(G.sphere, skin, 0.3, 0.3, 0.29);
     face.position.y = 0.15;
@@ -333,12 +334,13 @@ export class Character {
 
   setPose(pose, speedAnim = 1) {
     this.pose = pose;
-    this.speedAnim = speedAnim;
+    this.speedAnim = Number.isFinite(speedAnim) ? speedAnim : 1;
   }
 
   update(dt) {
     this.t += dt;
     this.phase += dt * this.speedAnim * 6;
+    if (!Number.isFinite(this.phase)) this.phase = 0;
     const p = this.phase;
     const s = Math.sin(p), c = Math.cos(p);
     // Target pose angles

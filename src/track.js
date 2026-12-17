@@ -252,7 +252,7 @@ export class Track {
   }
 
   // Positions for trees beside the track.
-  treeSpots(seed = 5, every = 9, minOff = 9, maxOff = 40) {
+  treeSpots(seed = 5, every = 9, minOff = 14, maxOff = 45) {
     const r = rng(seed);
     const out = [];
     const hw = this.width / 2;

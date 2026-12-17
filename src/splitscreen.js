@@ -135,8 +135,8 @@ export class SplitScreen {
 
 // Default chase-camera hint used by most sports: behind the group's average heading,
 // pulled back by how spread out the group is.
-const _c = new THREE.Vector3(), _f = new THREE.Vector3();
-export function chaseHint(ents, { back = 9, height = 4.5, lookAhead = 6, spreadK = 0.9, fov = 62, minBack = 0 } = {}) {
+const _c = new THREE.Vector3(), _f = new THREE.Vector3(), _t = new THREE.Vector3();
+export function chaseHint(ents, { back = 8, height = 4, lookAhead = 6, spreadK = 0.35, fov = 62, minBack = 0 } = {}) {
   _c.set(0, 0, 0);
   _f.set(0, 0, 0);
   for (const e of ents) {
@@ -147,15 +147,19 @@ export function chaseHint(ents, { back = 9, height = 4.5, lookAhead = 6, spreadK
   _f.y = 0;
   if (_f.lengthSq() < 1e-4) _f.set(0, 0, 1);
   _f.normalize();
-  let spread = 0;
-  for (const e of ents) spread = Math.max(spread, e.pos.distanceTo(_c));
-  const dist = Math.max(minBack, back + spread * spreadK);
-  const pos = _c.clone().addScaledVector(_f, -dist).add(new THREE.Vector3(0, height + spread * 0.45, 0));
+  let spread = 0, rear = 0;
+  for (const e of ents) {
+    spread = Math.max(spread, e.pos.distanceTo(_c));
+    rear = Math.min(rear, _t.copy(e.pos).sub(_c).dot(_f));
+  }
+  // anchor behind the rear-most member so nobody ends up behind the camera
+  const dist = Math.max(minBack, back - rear + spread * spreadK);
+  const pos = _c.clone().addScaledVector(_f, -dist).add(new THREE.Vector3(0, height + spread * 0.2, 0));
   // keep the camera above the ground of the group (downhill slopes)
   let minY = Infinity;
   for (const e of ents) minY = Math.min(minY, e.pos.y);
   pos.y = Math.max(pos.y, minY + 2.5);
-  const look = _c.clone().addScaledVector(_f, lookAhead).add(new THREE.Vector3(0, 1.2, 0));
+  const look = _c.clone().addScaledVector(_f, lookAhead).add(new THREE.Vector3(0, 0.6, 0));
   return { pos, look, fov };
 }
 

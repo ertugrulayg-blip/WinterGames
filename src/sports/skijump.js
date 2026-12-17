@@ -113,13 +113,13 @@ export class SkiJump extends Sport {
     this.scene.add(inrun);
     // support tower under inrun
     const top = this.inrunTable[0];
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(W - 2, 1, Math.abs(top.z) * 0.9), new THREE.MeshLambertMaterial({ color: 0x9aa7b8 }));
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(W - 2, 1, Math.abs(top.z) * 0.9), new THREE.MeshLambertMaterial({ color: 0xe8d9c0 }));
     tower.scale.y = 1;
     const towerH = top.y + 40;
     tower.geometry = new THREE.BoxGeometry(W - 2, towerH, 8);
     tower.position.set(0, top.y - towerH / 2 - 0.5, top.z + 4);
     this.scene.add(tower);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(W - 4, 30, 6), new THREE.MeshLambertMaterial({ color: 0x9aa7b8 }));
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(W - 4, 30, 6), new THREE.MeshLambertMaterial({ color: 0xe8d9c0 }));
     legs.position.set(0, -18, -30);
     this.scene.add(legs);
     // landing hill

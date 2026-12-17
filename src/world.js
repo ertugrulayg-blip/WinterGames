@@ -114,8 +114,8 @@ export function addCrowd(scene, origin, dir, length = 20, rows = 3, seed = 11) {
   const r = rng(seed);
   const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
   const count = Math.floor(length / 0.9) * rows;
-  const bodyGeo = new THREE.CapsuleGeometry(0.3, 0.5, 2, 6);
-  const headGeo = new THREE.SphereGeometry(0.22, 6, 5);
+  const bodyGeo = new THREE.CapsuleGeometry(0.22, 0.38, 2, 6);
+  const headGeo = new THREE.SphereGeometry(0.17, 6, 5);
   const bodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial(), count);
   const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial({ color: 0xffd6b0 }), count);
   const base = [];
@@ -137,7 +137,7 @@ export function addCrowd(scene, origin, dir, length = 20, rows = 3, seed = 11) {
   // Stands (bleacher)
   const stand = new THREE.Mesh(
     new THREE.BoxGeometry(length + 2, rows * 0.6, rows * 1.1),
-    new THREE.MeshLambertMaterial({ color: 0x5b6b82 })
+    new THREE.MeshLambertMaterial({ color: 0xcfe0f2 })
   );
   stand.position.copy(origin).addScaledVector(right, (rows - 1) * 0.55).add(new THREE.Vector3(0, rows * 0.3 - 0.9, 0));
   stand.lookAt(stand.position.clone().add(right));
@@ -149,7 +149,7 @@ export function addCrowd(scene, origin, dir, length = 20, rows = 3, seed = 11) {
       const jump = Math.max(0, Math.sin(t * (4 + excite * 6) + b.ph)) * (0.08 + excite * 0.35);
       m4.makeTranslation(b.p.x, b.p.y + jump, b.p.z);
       bodies.setMatrixAt(j, m4);
-      m4.makeTranslation(b.p.x, b.p.y + jump + 0.62, b.p.z);
+      m4.makeTranslation(b.p.x, b.p.y + jump + 0.47, b.p.z);
       heads.setMatrixAt(j, m4);
     }
     bodies.instanceMatrix.needsUpdate = true;
@@ -188,7 +188,14 @@ export function makeBanner(text, w = 8, h = 1.4, bg = '#e63946', fg = '#fff') {
   x.fillText(text, 256, 50);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  // two front-facing planes back to back so the text reads correctly from both sides
+  const m = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ map: tex });
+  const geo = new THREE.PlaneGeometry(w, h);
+  const a = new THREE.Mesh(geo, mat);
+  const b = new THREE.Mesh(geo, mat);
+  b.rotation.y = Math.PI;
+  m.add(a, b);
   return m;
 }
 

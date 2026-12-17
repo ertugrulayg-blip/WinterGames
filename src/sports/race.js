@@ -46,7 +46,7 @@ export class RaceSport extends Sport {
     this.buildKickers();
     this.penguins = [];
     this.nextEvent = rand(10, 16);
-    this.splitDist = c.splitDist ?? 26;
+    this.splitDist = c.splitDist ?? 20;
     this.finishOrder = 0;
     for (const r of this.racers) this.placeRacer(r, 0);
   }
@@ -58,7 +58,7 @@ export class RaceSport extends Sport {
 
   decorate() {
     const tr = this.track;
-    addTrees(this.scene, tr.treeSpots(this.meta.id.length * 7, 8, tr.profile === 'channel' ? 10 : 6, 45));
+    addTrees(this.scene, tr.treeSpots(this.meta.id.length * 7, 8, tr.profile === 'channel' ? 14 : 12, 50));
     addMountains(this.scene, tr.pos[Math.floor(tr.count / 2)], 520, 3);
     // Finish arch + crowd
     if (!tr.closed) {
@@ -130,7 +130,7 @@ export class RaceSport extends Sport {
     const tr = this.track;
     for (const k of this.kickers) {
       const f = tr.frame(k.s + k.len / 2);
-      const geo = new THREE.BoxGeometry(tr.width + 1, 1, k.len);
+      const geo = new THREE.BoxGeometry(tr.width - 1, 1, k.len);
       // wedge: drop vertices at the start end
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -138,11 +138,11 @@ export class RaceSport extends Sport {
         else pos.setY(i, pos.getY(i) > 0 ? -0.5 + k.h : -0.5);
       }
       geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xe4eefa }));
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xd6e6f7, flatShading: true }));
       m.position.copy(f.pos).addScaledVector(f.up, 0.5);
       m.lookAt(m.position.clone().add(f.tan));
       this.scene.add(m);
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(tr.width + 1, 0.08, 0.3), toon(0x2f80ed));
+      const lip = new THREE.Mesh(new THREE.BoxGeometry(tr.width - 1, 0.1, 0.4), toon(0xff7a1a));
       const lf = tr.frame(k.s + k.len);
       lip.position.copy(lf.pos).addScaledVector(lf.up, k.h + 0.02);
       lip.lookAt(lip.position.clone().add(lf.tan));
@@ -623,7 +623,7 @@ export class RaceSport extends Sport {
   }
 
   cameraHint(ents, view) {
-    return chaseHint(ents, this.cfg.cam || { back: 8, height: 4, lookAhead: 8, spreadK: 0.7 });
+    return chaseHint(ents, this.cfg.cam || { back: 7, height: 3.6, lookAhead: 8, spreadK: 0.35 });
   }
 
   placing() {

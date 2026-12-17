@@ -33,7 +33,7 @@ export class Alpine extends RaceSport {
     controls: { move: 'Sağ/Sol: dönüş · Aşağı: fren · Yukarı: rampada zıpla', action: 'Basılı tut: Tuck (hız pozisyonu)', hit: 'Yanındakine dirsek!' },
   };
   config() {
-    return { model: 'gravity', gear: { feet: 'skis', poles: true }, gMul: 1, drag: 0.0034, steer: 8, startZone: 18, cam: { back: 8, height: 4, lookAhead: 10, spreadK: 0.7 } };
+    return { model: 'gravity', gear: { feet: 'skis', poles: true }, gMul: 1, drag: 0.0034, steer: 8, startZone: 18, cam: { back: 6.5, height: 3.4, lookAhead: 10, spreadK: 0.3 } };
   }
   buildTrack() {
     const pts = makeDownhillPath({ seed: 21, length: 800, seg: 34, slope: 0.27, turn: 0.55, slopeFn: (k) => (k < 0.05 ? 0.12 : 0.22 + 0.1 * Math.sin(k * 9)) });
@@ -488,7 +488,7 @@ class ChannelRace extends RaceSport {
       lanes: [-1.6, -0.5, 0.5, 1.6],
       collS: 2.2,
       collD: 1.0,
-      cam: { back: 7, height: 3, lookAhead: 10, spreadK: 0.6 },
+      cam: { back: 5.5, height: 2.6, lookAhead: 12, spreadK: 0.3 },
     };
   }
   buildTrack() {

@@ -112,11 +112,14 @@ export class HUD {
     sport.drawHUD(ctx, W, H, split, this);
 
     // Top bar: event + time
-    this.roundRect(W / 2 - 170, 8, 340, 44, 14, 'rgba(20,30,60,0.72)');
-    this.text(`${sport.meta.icon} ${sport.meta.name}`, W / 2 - 160, 30, { size: 19, align: 'left', stroke: null });
-    this.text(fmtTime(sport.time), W / 2 + 160, 30, { size: 19, align: 'right', stroke: null, color: '#bde0fe' });
-    // Event counter
-    if (game.tour) this.text(`Branş ${game.tour.index + 1}/${game.tour.events.length}`, W / 2, 62, { size: 13, color: '#e6f0ff', lw: 3 });
+    ctx.font = '900 19px "Trebuchet MS", Arial, sans-serif';
+    const title = `${sport.meta.icon} ${sport.meta.name}`;
+    const counter = game.tour ? `  ·  ${game.tour.index + 1}/${game.tour.events.length}` : '';
+    const bw = ctx.measureText(title).width + 130 + (counter ? 60 : 0);
+    this.roundRect(W / 2 - bw / 2, 8, bw, 44, 14, 'rgba(20,30,60,0.72)');
+    this.text(title, W / 2 - bw / 2 + 12, 30, { size: 19, align: 'left', stroke: null });
+    if (counter) this.text(counter.trim(), W / 2 + bw / 2 - 100, 31, { size: 13, align: 'right', stroke: null, color: '#9fb4cc' });
+    this.text(fmtTime(sport.time), W / 2 + bw / 2 - 12, 30, { size: 19, align: 'right', stroke: null, color: '#bde0fe' });
 
     // Commentary feed
     let fy = 74;
@@ -140,7 +143,7 @@ export class HUD {
     const py = H - 64;
     for (const e of sport.ents) {
       const id = e.id;
-      this.roundRect(px, py, pw, 56, 12, 'rgba(20,30,60,0.78)', PLAYER_CSS[id]);
+      this.roundRect(px, py, pw, 56, 12, split.views.length > 1 ? 'rgba(20,30,60,0.55)' : 'rgba(20,30,60,0.78)', PLAYER_CSS[id]);
       ctx.fillStyle = PLAYER_CSS[id];
       ctx.beginPath();
       ctx.arc(px + 18, py + 18, 9, 0, Math.PI * 2);
@@ -161,10 +164,10 @@ export class HUD {
     if (sport.state === 'countdown') {
       const n = Math.ceil(sport.cd - 0.6);
       const frac = sport.cd - 0.6 - (n - 1);
-      if (n >= 1 && n <= 3) this.text(String(n), W / 2, H / 2 - 40, { size: 110 + (1 - frac) * 40, color: '#ffe14d', lw: 10 });
-      else if (sport.cd > 3.6 - 0.6) this.text('HAZIR...', W / 2, H / 2 - 40, { size: 70, color: '#fff', lw: 9 });
+      if (n >= 1 && n <= 3) this.text(String(n), W / 2, H * 0.28, { size: 110 + (1 - frac) * 40, color: '#ffe14d', lw: 10 });
+      else if (sport.cd > 3.6 - 0.6) this.text('HAZIR...', W / 2, H * 0.28, { size: 70, color: '#fff', lw: 9 });
     } else if (sport.time < 1.2) {
-      this.text('BAŞLA!', W / 2, H / 2 - 40, { size: 110, color: '#2bb673', lw: 10, alpha: clamp(1.2 - sport.time, 0, 1) * 1.4 });
+      this.text('BAŞLA!', W / 2, H * 0.28, { size: 110, color: '#2bb673', lw: 10, alpha: clamp(1.2 - sport.time, 0, 1) * 1.4 });
     }
     if (sport.banner) {
       const b = sport.banner;

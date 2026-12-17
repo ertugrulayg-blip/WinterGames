@@ -368,7 +368,7 @@ class Game {
       if (this.acc > STEP * 4) this.acc = 0;
     }
     try {
-      this.split.update(dt, s.ents, s);
+      this.split.update(this.paused ? dt : Math.min(dt * this.timeScale, 0.25), s.ents, s);
       qa.views = this.split.views.length;
       qa.maxViews = Math.max(qa.maxViews, qa.views);
       this.split.render(s.scene);
