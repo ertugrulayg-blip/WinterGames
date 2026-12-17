@@ -54,7 +54,16 @@ export class SplitScreen {
     list.forEach((g) => g.sort((a, b) => a.id - b.id));
     list.sort((g1, g2) => Math.min(...g1.map(order)) - Math.min(...g2.map(order)));
     // keys
-    const keyed = list.map((g) => ({ key: g.map((e) => e.id).join(','), members: g }));
+    let keyed = list.map((g) => ({ key: g.map((e) => e.id).join(','), members: g }));
+    const byId = new Map(act.map((e) => [e.id, e]));
+    const oldKeys = this.views.map((v) => v.key);
+    const sameSet = keyed.length === oldKeys.length && keyed.every((g) => oldKeys.includes(g.key));
+    this.holdT = Math.max(0, (this.holdT || 0) - dt);
+    const oldValid = this.views.length && this.views.every((v) => v.members.every((id) => byId.has(id)));
+    if (sameSet || (this.holdT > 0 && oldValid)) {
+      // keep the current arrangement: same groups keep their screen slot; changes wait out the hold time
+      keyed = this.views.map((v) => ({ key: v.key, members: v.members.map((id) => byId.get(id)) }));
+    } else if (this.views.length) this.holdT = 1.2;
     const layout = LAYOUTS[keyed.length];
     const newViews = [];
     keyed.forEach((g, i) => {

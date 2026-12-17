@@ -12,7 +12,7 @@ export const KEYMAPS = [
 export const KEY_LABELS = [
   { move: 'W A S D', action: 'E', hit: 'Q' },
   { move: 'I J K L', action: 'O', hit: 'U' },
-  { move: 'Ok Tuşları', action: '/ (Ç)', hit: '. (Ö)' },
+  { move: 'Ok Tuşları', action: '/ (TR: .) veya Sağ Shift', hit: '. (TR: Ç) veya Sağ Ctrl' },
   { move: 'Numpad 8 4 5 6', action: 'Num 9', hit: 'Num 7' },
 ];
 

@@ -60,7 +60,7 @@ class Game {
     unlockAudio();
     if (e.code === 'KeyM') toggleMute();
     if (e.code === 'Escape' && this.sport && !this.ui.dataset.screen) this.togglePause();
-    if (this.onConfirm && (e.code === 'Enter' || e.code === 'Space' || ['KeyE', 'KeyO', 'Slash', 'Numpad9'].includes(e.code))) {
+    if (this.onConfirm && !e.repeat && performance.now() > (this.confirmAt || 0) && (e.code === 'Enter' || e.code === 'Space' || ['KeyE', 'KeyO', 'Slash', 'Numpad9'].includes(e.code))) {
       const f = this.onConfirm;
       this.onConfirm = null;
       e.preventDefault();
@@ -168,6 +168,7 @@ class Game {
     };
     this.ui.querySelector('#go').addEventListener('click', go);
     this.onConfirm = go;
+    this.confirmAt = performance.now() + 900;
     if (AUTO) setTimeout(() => this.onConfirm === go && (this.onConfirm = null, go()), 300);
   }
 
@@ -279,6 +280,7 @@ class Game {
     };
     this.ui.querySelector('#next').onclick = go;
     this.onConfirm = go;
+    this.confirmAt = performance.now() + 900;
     if (AUTO) setTimeout(() => this.onConfirm === go && (this.onConfirm = null, go()), 300);
   }
 

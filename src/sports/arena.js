@@ -476,7 +476,7 @@ export class IceHockey extends Sport {
       dx /= l;
       dz /= l;
     }
-    const pw = 20 + Math.random() * 4;
+    const pw = 16 + Math.random() * 4;
     P.vx = dx * pw;
     P.vz = dz * pw;
     P.owner = null;
@@ -534,7 +534,7 @@ export class IceHockey extends Sport {
       sfx.click();
     }
     if (P.cd <= 0) {
-      let best = null, bd = 1.25;
+      let best = null, bd = 1.6;
       for (const e of this.ents) {
         if (e.stun > 0) continue;
         const d = Math.hypot(P.x - e.x, P.z - e.z);
@@ -580,7 +580,7 @@ export class IceHockey extends Sport {
     const gz = dir * this.goalZ;
     if (P.owner === e) {
       const d = steerTo(raw, e, (Math.random() - 0.5) * 2, gz, 0.5);
-      if (d < 11 && Math.random() < 0.12) raw.action = true;
+      if (d < 10 && Math.random() < 0.06) raw.action = true;
       // pass if blocked
       const opp = this.ents.find((o) => !this.sameTeam(o, e) && Math.hypot(o.x - e.x, o.z - e.z) < 2.2);
       if (opp && mate && Math.random() < 0.05) {
@@ -645,7 +645,7 @@ export class Curling extends Sport {
       this.order.push({ team, member });
     }
     this.phase = 'aim';
-    this.splitDist = 16;
+    this.splitDist = 24;
     this.setupThrow();
   }
   setupThrow() {
@@ -749,7 +749,7 @@ export class Curling extends Sport {
   release() {
     const st = this.current;
     const p = this.powerVal();
-    const v = 5.0 + p * 2.6;
+    const v = 5.0 + p * 1.9;
     st.vx = Math.sin(this.aim) * v;
     st.vz = -Math.cos(this.aim) * v;
     st.spin = this.curl * 2;
@@ -875,12 +875,12 @@ export class Curling extends Sport {
     const t = this.thrower;
     const myTeam = this.teamOf(e.id);
     if (e === t && this.phase === 'aim') {
-      e.aiPlan = e.aiPlan || { aim: rand(-0.02, 0.02), want: rand(0.55, 0.75), wait: rand(0.6, 1.6) };
+      e.aiPlan = e.aiPlan || { aim: rand(-0.02, 0.02), want: rand(0.78, 0.93), wait: rand(0.6, 1.6) };
       if (this.aim < e.aiPlan.aim - 0.005) raw.right = true;
       else if (this.aim > e.aiPlan.aim + 0.005) raw.left = true;
       if (this.aimT > e.aiPlan.wait) {
         if (this.power < 0) raw.action = true;
-        else if (Math.abs(this.powerVal() - e.aiPlan.want) < 0.05 && this.power < 1.2) {
+        else if (Math.abs(this.powerVal() - e.aiPlan.want) < 0.05 && this.power < 2.4) {
           raw.action = true;
           e.aiPlan = null;
         }

@@ -30,7 +30,7 @@ export class Alpine extends RaceSport {
     icon: '⛷️',
     teams: false,
     desc: 'Dağdan aşağı ölümüne iniş! Kapılardan geç (kaçırırsan +3 sn ceza), atlamalarda havalan, rakiplerine dirsek at.',
-    controls: { move: 'Sağ/Sol: dönüş · Aşağı: fren · Yukarı: rampada zıpla', action: 'Basılı tut: Tuck (hız pozisyonu)', hit: 'Yanındakine dirsek!' },
+    controls: { move: 'Sağ/Sol: dönüş · Aşağı: fren · Yukarı: rampada zıpla', action: 'Başta tekrar tekrar bas: it · Sonra basılı tut: tuck', hit: 'Yanındakine dirsek!' },
   };
   config() {
     return { model: 'gravity', gear: { feet: 'skis', poles: true }, gMul: 1, drag: 0.0034, steer: 8, startZone: 18, cam: { back: 6.5, height: 3.4, lookAhead: 10, spreadK: 0.3 } };

@@ -290,7 +290,7 @@ export class Halfpipe extends Sport {
     const rs = pl.spin + pl.err - e.spin;
     if (Math.abs(rs) > 0.25) raw[rs > 0 ? 'right' : 'left'] = true;
     const rf = pl.flip - e.flip;
-    if (Math.abs(rf) > 0.3) raw.up = true;
+    if (Math.abs(rf) > 0.3) raw[rf > 0 ? 'up' : 'down'] = true;
     raw.action = pl.grab && e.ay > 1.5;
     return raw;
   }

@@ -158,7 +158,11 @@ export class Sport {
 
   // ---- helpers ---------------------------------------------------------
   popup(text, pos, color = '#fff', size = 34, life = 1.2) {
-    this.popups.push({ text, pos: pos.clone().add(new THREE.Vector3(0, 2.6, 0)), color, size, t: 0, life });
+    const p = pos.clone().add(new THREE.Vector3(0, 2.6, 0));
+    // stack popups that spawn close together so they don't overlap
+    const near = this.popups.filter((o) => o.t < 0.8 && o.pos.distanceTo(p) < 3).length;
+    p.y += near * 1.1;
+    this.popups.push({ text, pos: p, color, size, t: 0, life });
   }
   say(text) {
     this.feed.push({ text, t: 0 });
