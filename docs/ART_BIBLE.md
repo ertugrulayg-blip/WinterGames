@@ -11,9 +11,12 @@ Parlak, neşeli, düşük poligonlu çizgi film kışı. Karakterler `MeshToonMa
 - **Oyuncu renkleri (değişmez):** P1 #e63946 kırmızı, P2 #2f80ed mavi, P3 #2bb673 yeşil, P4 #f4b400 sarı
 
 ## Karakterler
-- Tıknaz oranlar: büyük kafa (~%30 boy), şişme mont, kısa bacaklar. Boy ~2 birim (1 birim = 1 m).
+- "Jöle fasulye" gövde: kafa ve gövde tek bir yuvarlak fasulye, kısa kalın kollar/bacaklar, yuvarlak eldiven ve botlar.
+  Hepsi **tek parça, dikişsiz** bir yüzey (src/blobmesh.js: SDF + surface nets) ve iskelete bağlı (SkinnedMesh:
+  body, torso, head, kollar, bacaklar). Ayrı ayrı küre/kapsül parçalar kullanılmaz. Boy ~2 birim (1 birim = 1 m).
+- Kostüm: oyuncu renginde tulum, renkli kemer bandı, koyu pantolon, yüz için açıklık (ten rengi yüz plakası).
 - Her oyuncunun imza şapkası: Kartal bere, Mors kulaklıklı şapka, Yeti uzun ponponlu bere, Sincap viking miğferi.
-- Göğüste beyaz numara önlüğü, boyunda atkı (rüzgârda dalgalanır).
+- Sırtta dalgalanan atkı ucu; gövde hıza göre hafifçe jöle gibi sallanır.
 - Komik ifade: düşünce X gözler + dönen yıldızlar; havada/sevinçte "O" ağız.
 
 ## Kamera

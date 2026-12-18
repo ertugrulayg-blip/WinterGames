@@ -1,7 +1,9 @@
-// Procedural, chunky cartoon athletes. No external model files: everything is built from
-// primitives so it loads instantly and stays stylistically consistent (see docs/ART_BIBLE.md).
+// Procedural jelly-bean athletes: one seamless skinned body (see blobmesh.js) driven by a
+// tiny skeleton, plus rigid face/hat/gear pieces on the bones. No external model files
+// (see docs/ART_BIBLE.md).
 import * as THREE from 'three';
 import { clamp, damp, lerp } from './util.js';
+import { RIG, bodyGeometry, surfaceZ, faceGeometry } from './blobmesh.js';
 
 export const PLAYER_COLORS = [0xe63946, 0x2f80ed, 0x2bb673, 0xf4b400];
 export const PLAYER_ACCENTS = [0xffffff, 0xfff3b0, 0xffffff, 0x3a2e7a];
@@ -36,6 +38,7 @@ const G = {
     return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: false });
   })(),
   disc: new THREE.CircleGeometry(1, 20),
+  hemi: new THREE.SphereGeometry(1, 18, 9, 0, Math.PI * 2, 0, Math.PI / 2),
 };
 
 for (const k in G) G[k].userData.shared = true;
@@ -59,122 +62,99 @@ export class Character {
     const color = PLAYER_COLORS[id];
     const accent = PLAYER_ACCENTS[id];
     this.root = new THREE.Group();
-    this.body = new THREE.Group(); // lean / tumble pivot
     this.lifter = new THREE.Group(); // vertical offset for jumps
     this.root.add(this.lifter);
-    this.lifter.add(this.body);
-    this.body.rotation.order = 'YXZ';
     this.yaw = 0; // extra body yaw (snowboard stance, spins)
 
-    const jacket = toon(color);
     const acc = toon(accent);
-    const pants = toon(new THREE.Color(color).lerp(new THREE.Color(0x1b2340), 0.65).getHex());
-    const skin = toon(SKIN[id]);
+    const pantsHex = new THREE.Color(color).lerp(new THREE.Color(0x1b2340), 0.65).getHex();
     const dark = toon(0x111111);
 
-    // Torso: puffy jacket.
-    this.torso = new THREE.Group();
-    this.torso.position.y = 0.95;
+    // Skeleton: body (pelvis / tumble pivot) -> torso -> head, arms; legs on body.
+    const bone = () => new THREE.Bone();
+    this.body = bone();
+    this.body.rotation.order = 'YXZ';
+    this.lifter.add(this.body);
+    this.torso = bone();
+    this.torso.position.y = RIG.torsoY;
     this.body.add(this.torso);
-    const chest = mesh(G.capsule, jacket, 0.36, 0.32, 0.3);
-    chest.position.y = 0.38;
-    this.torso.add(chest);
-    const belt = mesh(G.cyl, acc, 0.37, 0.09, 0.31);
-    belt.position.y = 0.2;
-    this.torso.add(belt);
-    // Bib number plate
-    const bib = mesh(G.box, toon(0xffffff), 0.36, 0.28, 0.04);
-    bib.position.set(0, 0.45, 0.29);
-    this.torso.add(bib);
-    const num = mesh(G.box, jacket, 0.1, 0.18, 0.02);
-    num.position.set(0, 0.45, 0.315);
-    this.torso.add(num);
-
-    // Head
-    this.head = new THREE.Group();
-    this.head.position.y = 0.95;
-    this.head.scale.setScalar(1.2);
+    this.head = bone();
+    this.head.position.y = RIG.headY;
     this.torso.add(this.head);
-    const face = mesh(G.sphere, skin, 0.3, 0.3, 0.29);
-    face.position.y = 0.15;
-    this.head.add(face);
-    // Eyes (normal) and X-eyes (dizzy)
-    this.eyes = new THREE.Group();
-    this.dizzyEyes = new THREE.Group();
-    for (const sx of [-1, 1]) {
-      const white = mesh(G.sphereLo, toon(0xffffff), 0.075, 0.09, 0.05);
-      white.position.set(sx * 0.1, 0.2, 0.25);
-      const pupil = mesh(G.sphereLo, dark, 0.04, 0.05, 0.03);
-      pupil.position.set(sx * 0.1, 0.19, 0.29);
-      this.eyes.add(white, pupil);
-      for (const r of [0.78, -0.78]) {
-        const bar = mesh(G.box, dark, 0.12, 0.025, 0.02);
-        bar.position.set(sx * 0.1, 0.2, 0.28);
-        bar.rotation.z = r;
-        this.dizzyEyes.add(bar);
-      }
-      const cheek = mesh(G.sphereLo, toon(0xff8fa3), 0.05, 0.035, 0.02);
-      cheek.position.set(sx * 0.17, 0.08, 0.24);
-      this.head.add(cheek);
-    }
-    this.dizzyEyes.visible = false;
-    this.head.add(this.eyes, this.dizzyEyes);
-    const nose = mesh(G.sphereLo, toon(0xff9f80), 0.05, 0.045, 0.05);
-    nose.position.set(0, 0.12, 0.3);
-    this.head.add(nose);
-    this.mouth = mesh(G.torus, dark, 0.06, 0.06, 0.06);
-    this.mouth.position.set(0, 0.02, 0.27);
-    this.head.add(this.mouth);
-    this.buildHat(HATS[id], color, accent);
-    // Scarf
-    const scarf = mesh(G.torus, acc, 0.22, 0.22, 0.35);
-    scarf.rotation.x = Math.PI / 2;
-    scarf.position.y = 0.88;
-    this.torso.add(scarf);
-    this.scarfTail = new THREE.Group();
-    this.scarfTail.position.set(0.12, 0.85, -0.2);
-    const tail = mesh(G.box, acc, 0.12, 0.05, 0.4);
-    tail.position.z = -0.18;
-    this.scarfTail.add(tail);
-    this.torso.add(this.scarfTail);
-
-    // Arms
     this.arms = [];
     for (const sx of [-1, 1]) {
-      const sh = new THREE.Group();
-      sh.position.set(sx * 0.4, 0.68, 0);
-      const upper = mesh(G.capsule, jacket, 0.11, 0.3, 0.11);
-      upper.position.y = -0.25;
-      const mitt = mesh(G.sphere, acc, 0.12, 0.12, 0.12);
-      mitt.position.y = -0.55;
-      sh.add(upper, mitt);
+      const sh = bone();
+      sh.position.set(sx * RIG.shoulder[0], RIG.shoulder[1], 0);
+      sh.rotation.z = sx * RIG.armBind; // A-pose while binding
       sh.hand = new THREE.Group();
-      sh.hand.position.y = -0.55;
+      sh.hand.position.y = -RIG.armLen;
       sh.add(sh.hand);
       this.torso.add(sh);
       this.arms.push(sh);
     }
-    // Legs
     this.legs = [];
     for (const sx of [-1, 1]) {
-      const hip = new THREE.Group();
-      hip.position.set(sx * 0.17, 0.95, 0);
-      const leg = mesh(G.capsule, pants, 0.13, 0.42, 0.13);
-      leg.position.y = -0.42;
-      const boot = mesh(G.box, toon(0x22223b), 0.2, 0.16, 0.34);
-      boot.position.set(0, -0.86, 0.05);
-      hip.add(leg, boot);
+      const hip = bone();
+      hip.position.set(sx * RIG.hip[0], RIG.hip[1], 0);
       hip.foot = new THREE.Group();
-      hip.foot.position.y = -0.94;
+      hip.foot.position.y = -RIG.legLen;
       hip.add(hip.foot);
       this.body.add(hip);
       this.legs.push(hip);
     }
+    // One seamless skinned body.
+    const geo = bodyGeometry(id, { jacket: color, pants: pantsHex, boots: 0x22223b, mitten: accent, belt: accent });
+    this.skin = new THREE.SkinnedMesh(geo, toon(0xffffff, { vertexColors: true }));
+    this.skin.frustumCulled = false;
+    this.lifter.add(this.skin);
+    this.root.updateMatrixWorld(true);
+    const bones = [this.body, this.torso, this.head, this.arms[0], this.arms[1], this.legs[0], this.legs[1]];
+    this.skin.bind(new THREE.Skeleton(bones));
+    for (const a of this.arms) a.rotation.z = 0;
+
+    // Face (rigid on the head bone, stuck to the bean's front surface)
+    const H = RIG.torsoY + RIG.headY; // head bone height in body space
+    const onFace = (x, y, out = 0) => new THREE.Vector3(x, y - H, surfaceZ(x, y) + out);
+    const face = new THREE.Mesh(faceGeometry(), toon(SKIN[id], { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    face.position.y = -H;
+    this.head.add(face);
+    this.eyes = new THREE.Group();
+    this.dizzyEyes = new THREE.Group();
+    for (const sx of [-1, 1]) {
+      const white = mesh(G.sphereLo, toon(0xffffff), 0.085, 0.105, 0.05);
+      white.position.copy(onFace(sx * 0.11, 1.56, 0.0));
+      const pupil = mesh(G.sphereLo, dark, 0.045, 0.06, 0.03);
+      pupil.position.copy(onFace(sx * 0.11, 1.55, 0.04));
+      this.eyes.add(white, pupil);
+      for (const r of [0.78, -0.78]) {
+        const bar = mesh(G.box, dark, 0.13, 0.028, 0.02);
+        bar.position.copy(onFace(sx * 0.11, 1.56, 0.03));
+        bar.rotation.z = r;
+        this.dizzyEyes.add(bar);
+      }
+      const cheek = mesh(G.sphereLo, toon(0xff8fa3), 0.055, 0.035, 0.02);
+      cheek.position.copy(onFace(sx * 0.19, 1.45, 0.0));
+      this.head.add(cheek);
+    }
+    this.dizzyEyes.visible = false;
+    this.head.add(this.eyes, this.dizzyEyes);
+    this.mouth = mesh(G.torus, dark, 0.06, 0.06, 0.06);
+    this.mouth.position.copy(onFace(0, 1.4, 0.0));
+    this.head.add(this.mouth);
+    this.buildHat(HATS[id], color, accent);
+    // Scarf tail flapping from the back of the neck
+    this.scarfTail = new THREE.Group();
+    this.scarfTail.position.set(0.12, 0.42, -0.38);
+    const tail = mesh(G.box, acc, 0.13, 0.05, 0.42);
+    tail.position.z = -0.19;
+    this.scarfTail.add(tail);
+    this.torso.add(this.scarfTail);
+
     this.buildGear();
 
     // Dizzy stars
     this.stars = new THREE.Group();
-    this.stars.position.y = 2.35;
+    this.stars.position.y = 2.4;
     for (let i = 0; i < 3; i++) {
       const s = mesh(G.star, toon(0xffe14d), 0.1, 0.1, 0.1);
       const a = (i / 3) * Math.PI * 2;
@@ -207,46 +187,42 @@ export class Character {
 
   buildHat(type, color, accent) {
     const c = toon(color), a = toon(accent), w = toon(0xffffff);
+    const R = 0.44; // just wider than the top of the bean
     const hat = new THREE.Group();
-    hat.position.y = 0.2;
+    hat.position.y = RIG.hatY;
     this.head.add(hat);
     if (type === 'beanie' || type === 'tall') {
       const tall = type === 'tall';
-      const dome = mesh(G.sphere, c, 0.31, tall ? 0.45 : 0.25, 0.31);
-      dome.position.y = 0.05;
-      const rim = mesh(G.cyl, a, 0.32, 0.08, 0.32);
-      rim.position.y = 0.02;
-      const pom = mesh(G.sphere, w, 0.12, 0.12, 0.12);
-      pom.position.y = tall ? 0.52 : 0.33;
+      const dome = mesh(G.hemi, c, R, R * (tall ? 1.55 : 1.0), R);
+      const rim = mesh(G.cyl, a, R + 0.025, 0.12, R + 0.025);
+      const pom = mesh(G.sphere, w, 0.13, 0.13, 0.13);
+      pom.position.y = R * (tall ? 1.55 : 1.0) + 0.08;
       hat.add(dome, rim, pom);
       if (tall) {
-        const stripe = mesh(G.cyl, a, 0.24, 0.06, 0.24);
-        stripe.position.y = 0.3;
+        const stripe = mesh(G.cyl, a, R * 0.8, 0.07, R * 0.8);
+        stripe.position.y = R * 0.85;
         hat.add(stripe);
       }
     } else if (type === 'earflap') {
-      const dome = mesh(G.sphere, c, 0.32, 0.26, 0.32);
-      dome.position.y = 0.04;
+      const dome = mesh(G.hemi, c, R, R * 1.0, R);
       hat.add(dome);
       for (const sx of [-1, 1]) {
-        const flap = mesh(G.sphereLo, a, 0.09, 0.16, 0.12);
-        flap.position.set(sx * 0.28, -0.12, 0);
+        const flap = mesh(G.sphereLo, a, 0.1, 0.19, 0.15);
+        flap.position.set(sx * (R - 0.02), -0.14, 0);
         hat.add(flap);
       }
-      const fur = mesh(G.cyl, a, 0.33, 0.07, 0.33);
-      fur.position.y = 0.0;
+      const fur = mesh(G.cyl, a, R + 0.03, 0.09, R + 0.03);
       hat.add(fur);
     } else if (type === 'viking') {
-      const helm = mesh(G.sphere, toon(0xb8c4d0), 0.32, 0.26, 0.32);
-      helm.position.y = 0.04;
+      const helm = mesh(G.hemi, toon(0xb8c4d0), R, R * 0.95, R);
       hat.add(helm);
       for (const sx of [-1, 1]) {
-        const horn = mesh(G.cone, toon(0xfff8e7), 0.06, 0.3, 0.06);
-        horn.position.set(sx * 0.3, 0.18, 0);
+        const horn = mesh(G.cone, toon(0xfff8e7), 0.07, 0.34, 0.07);
+        horn.position.set(sx * (R - 0.02), 0.22, 0);
         horn.rotation.z = -sx * 0.9;
         hat.add(horn);
       }
-      const band = mesh(G.cyl, c, 0.33, 0.06, 0.33);
+      const band = mesh(G.cyl, c, R + 0.02, 0.08, R + 0.02);
       hat.add(band);
     }
   }
@@ -276,20 +252,19 @@ export class Character {
       this.board.add(stripe);
       this.board.position.set(0, 0.04, 0);
       this.lifter.add(this.board);
-      for (const hip of this.legs) hip.position.x *= 1.8;
     }
     if (g.poles) {
       for (const sh of this.arms) {
-        const pole = mesh(G.cyl, toon(0x444b5a), 0.025, 1.3, 0.025);
-        pole.position.y = -0.55;
+        const pole = mesh(G.cyl, toon(0x444b5a), 0.025, 1.0, 0.025);
+        pole.position.y = -0.42;
         const basket = mesh(G.cyl, toon(0x222222), 0.08, 0.02, 0.08);
-        basket.position.y = -1.05;
+        basket.position.y = -0.8;
         sh.hand.add(pole, basket);
       }
     }
     if (g.rifle) {
       const rifle = mesh(G.box, toon(0x5a3b22), 0.08, 0.9, 0.08);
-      rifle.position.set(0.1, 0.45, -0.32);
+      rifle.position.set(0.1, 0.35, -0.5);
       rifle.rotation.z = 0.5;
       this.torso.add(rifle);
     }
@@ -502,7 +477,8 @@ export class Character {
     this.torso.rotation.x = C.torsoX;
     this.head.rotation.x = C.headX;
     for (let i = 0; i < 2; i++) {
-      this.arms[i].rotation.set(C.armX[i], 0, C.armZ[i]);
+      // bean bodies are wide: keep arms hanging slightly away from the sides
+      this.arms[i].rotation.set(C.armX[i], 0, C.armZ[i] + (i ? 0.28 : -0.28));
       this.legs[i].rotation.set(C.legX[i], 0, C.legZ[i]);
     }
     this.scarfTail.rotation.x = -0.3 + Math.sin(this.t * 12) * 0.25 * clamp(this.speedAnim, 0.2, 2);
@@ -512,6 +488,9 @@ export class Character {
     if (this.squash > 0) this.squash = Math.max(0, this.squash - dt * 2);
     const sq = Math.sin(this.squash * 12) * this.squash * 0.5;
     this.body.scale.set(1 + sq, 1 - sq, 1 + sq);
+    // jelly wobble: a little idle breathing and speed-driven jiggle in the bean
+    const jig = Math.sin(this.t * 9) * 0.012 * clamp(this.speedAnim, 0, 2) + Math.sin(this.t * 2.2) * 0.008;
+    this.torso.scale.set(1 + jig, 1 - jig, 1 + jig);
 
     // Falling tumble
     if (this.fallT > 0) {
